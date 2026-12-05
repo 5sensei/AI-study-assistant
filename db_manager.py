@@ -4,7 +4,7 @@ class DBManager:
     # 1. 初始化方法
     def __init__(self,db_config):
         self.conn = pymysql.connect(**db_config)
-        self.cursor = self.conn.cursor()
+        self.cursor = self.conn.cursor(pymysql.cursors.DictCursor)
 
     # 2. 专门负责“查询（SELECT）”的方法
     def execute_query(self,sql,params=None):
