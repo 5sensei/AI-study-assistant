@@ -36,6 +36,7 @@ if __name__ == "__main__":
         from config import DB_CONFIG
 
         db = DBManager(DB_CONFIG)
+
         rows = db.execute_query("SELECT * FROM attendance;")
         print("成功查询数据：",rows)
         db.close()

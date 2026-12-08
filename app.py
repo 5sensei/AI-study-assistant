@@ -1,4 +1,5 @@
 import streamlit as st
+import pandas as pd
 from ai_advisor import generate_study_plan
 from ai_advisor import save_report_to_db
 from db_manager import DBManager
@@ -14,6 +15,61 @@ st.set_page_config(
 
 # 2. 网页大标题与副标题
 st.title("🎓 大学学情风险预警与 AI 辅导系统")
+
+# ================= 侧边栏：一键导入数据 =================
+with st.sidebar:
+    st.header("上传数据")
+    uploaded_file = st.file_uploader("请将学生数据文件拖至此处",type = ["csv","xlsx"])
+    if uploaded_file is not None:
+        file_name = uploaded_file.name
+        if file_name.endswith(".csv"):
+            upload_df = pd.read_csv(uploaded_file)
+        else:
+            upload_df = pd.read_excel(uploaded_file)
+        st.dataframe(upload_df.head())
+        required_cols = {"name","score"}
+        if required_cols.issubset(upload_df.columns):
+            if "late_count" not in upload_df.columns:
+                upload_df["late_count"] = 0
+                st.warning("未检测到 late_count列，已填入默认0值")
+
+            if "major" not in upload_df.columns:
+                upload_df["major"] = "未知专业"
+                st.warning("未检测到major列，已填入默认值未知专业")
+
+            st.success("数据格式校验通过！")
+            if st.button("确认导入数据库"):
+                db = DBManager(DB_CONFIG)
+
+                for index,row in upload_df.iterrows():
+                    check_sql = "SELECT id FROM attendance WHERE name = %s"
+                    existing = db.execute_query(check_sql,(row["name"],))
+                    if existing :
+                        update_sql = "UPDATE attendance SET major = %s, late_count = %s, score = %s WHERE name = %s"
+                        update_params = (
+                            row["major"],
+                            int(row["late_count"]),
+                            float(row["score"]),
+                            row["name"]
+
+                        )
+                        db.execute_update(update_sql,update_params)
+                    else:
+                        insert_sql = "INSERT INTO attendance (name, major, late_count, score) VALUES (%s, %s, %s, %s)"
+                        insert_params = (
+                            row["name"],
+                            row["major"],
+                            int(row["late_count"]),
+                            float(row["score"])
+                        )
+                        db.execute_update(insert_sql,insert_params)
+
+
+                db.close()
+                st.rerun()
+        else:
+            st.error("表格缺少必填列：name 或 score，请检查后重新上传。")
+
 st.markdown("基于 MySQL + Pandas + 智谱大模型构建的实时学情监控看板")
 st.divider()  # 画一条分割线
 
